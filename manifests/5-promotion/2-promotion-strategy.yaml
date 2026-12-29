@@ -1,0 +1,50 @@
+# The pipeline: dev -> staging -> prod.
+apiVersion: promoter.argoproj.io/v1alpha1
+kind: PromotionStrategy
+metadata:
+  name: podinfo
+  namespace: argocd
+spec:
+  gitRepositoryRef:
+    name: podinfo-config
+  environments:
+    - branch: environment/dev
+      autoMerge: true
+    - branch: environment/staging
+      autoMerge: true
+    - branch: environment/prod
+      autoMerge: false # a human merges the production pull request
+  # An environment only counts as good when Argo CD reports it healthy.
+  activeCommitStatuses:
+    - key: argocd-health
+  # Which gate enforces the order of the environments (defined below).
+  orderCommitStatusRef:
+    group: promoter.argoproj.io
+    kind: DependentsSuccessfulCommitStatus
+    name: podinfo
+---
+# Gate 1, order: an environment waits until the one before it runs the same
+# change successfully. With no dependsOn, the order is the list above.
+apiVersion: promoter.argoproj.io/v1alpha1
+kind: DependentsSuccessfulCommitStatus
+metadata:
+  name: podinfo
+  namespace: argocd
+spec:
+  key: previous-environment
+  promotionStrategyRef:
+    name: podinfo
+---
+# Gate 2, health: turns Argo CD Application health into a commit status.
+apiVersion: promoter.argoproj.io/v1alpha1
+kind: ArgoCDCommitStatus
+metadata:
+  name: podinfo
+  namespace: argocd
+spec:
+  key: argocd-health
+  promotionStrategyRef:
+    name: podinfo
+  applicationSelector:
+    matchLabels:
+      app: podinfo

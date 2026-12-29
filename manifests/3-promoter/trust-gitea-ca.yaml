@@ -1,0 +1,21 @@
+# Our Gitea uses a self-signed CA. Tell the promoter (Go code) and the git
+# binary it runs to trust it. Not needed with github.com or a public CA.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: promoter-controller-manager
+  namespace: promoter-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: manager
+          env:
+            - { name: SSL_CERT_FILE, value: /gitea-ca/ca.crt }
+            - { name: GIT_SSL_CAINFO, value: /gitea-ca/ca.crt }
+          volumeMounts:
+            - { name: gitea-ca, mountPath: /gitea-ca, readOnly: true }
+      volumes:
+        - name: gitea-ca
+          configMap:
+            name: gitea-ca

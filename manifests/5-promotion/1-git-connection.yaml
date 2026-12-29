@@ -1,0 +1,24 @@
+# How the promoter reaches the Git repository.
+# The gitea-token Secret is created by scripts/setup.sh.
+apiVersion: promoter.argoproj.io/v1alpha1
+kind: ScmProvider
+metadata:
+  name: gitea
+  namespace: argocd
+spec:
+  secretRef:
+    name: gitea-token
+  gitea:
+    domain: gitea.gitea.svc.cluster.local
+---
+apiVersion: promoter.argoproj.io/v1alpha1
+kind: GitRepository
+metadata:
+  name: podinfo-config
+  namespace: argocd
+spec:
+  gitea:
+    owner: demo
+    name: podinfo-config
+  scmProviderRef:
+    name: gitea

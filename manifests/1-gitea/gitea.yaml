@@ -1,0 +1,82 @@
+# A small Git server inside the cluster, so the demo needs no GitHub account.
+# It serves HTTPS because GitOps Promoter always talks https:// to Gitea.
+# The gitea-tls Secret is created by scripts/setup.sh.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitea-data
+  namespace: gitea
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitea
+  namespace: gitea
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gitea
+  template:
+    metadata:
+      labels:
+        app: gitea
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: gitea
+          image: docker.gitea.com/gitea:29.0.0-rootless
+          env:
+            - { name: GITEA__security__INSTALL_LOCK, value: "true" }
+            - { name: GITEA__database__DB_TYPE, value: sqlite3 }
+            - { name: GITEA__server__PROTOCOL, value: https }
+            - { name: GITEA__server__HTTP_PORT, value: "3000" }
+            - { name: GITEA__server__CERT_FILE, value: /tls/tls.crt }
+            - { name: GITEA__server__KEY_FILE, value: /tls/tls.key }
+            # The address you use in the browser, through a port-forward.
+            - { name: GITEA__server__ROOT_URL, value: "https://localhost:3000/" }
+            - { name: GITEA__service__DISABLE_REGISTRATION, value: "true" }
+          ports:
+            - name: https
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: https
+              scheme: HTTPS
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/gitea }
+            - { name: config, mountPath: /etc/gitea }
+            - { name: tls, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: gitea-data
+        - name: config
+          emptyDir: {}
+        - name: tls
+          secret:
+            secretName: gitea-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea
+  namespace: gitea
+spec:
+  selector:
+    app: gitea
+  ports:
+    - name: https
+      port: 443
+      targetPort: https

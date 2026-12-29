@@ -1,0 +1,108 @@
+# One Application per environment. All three read the same chart on main, and
+# each writes its rendered YAML to its own branch.
+#
+#   drySource  -> what people edit (Helm chart on main)
+#   hydrateTo  -> where Argo CD pushes the rendered YAML (the "proposed" branch)
+#   syncSource -> what Argo CD deploys (the "active" branch)
+#
+# Nothing in Argo CD moves commits from hydrateTo to syncSource. That gap is
+# exactly what GitOps Promoter fills. It requires the "-next" suffix.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-dev
+  namespace: argocd
+  labels:
+    app: podinfo # the ArgoCDCommitStatus finds the Applications by this label
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: podinfo-dev
+  sourceHydrator:
+    drySource:
+      repoURL: https://gitea.gitea.svc.cluster.local/demo/podinfo-config.git
+      targetRevision: main
+      path: chart
+      helm:
+        releaseName: podinfo
+        valueFiles:
+          - values-dev.yaml
+    hydrateTo:
+      targetBranch: environment/dev-next
+    syncSource:
+      targetBranch: environment/dev
+      path: podinfo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-staging
+  namespace: argocd
+  labels:
+    app: podinfo # the ArgoCDCommitStatus finds the Applications by this label
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: podinfo-staging
+  sourceHydrator:
+    drySource:
+      repoURL: https://gitea.gitea.svc.cluster.local/demo/podinfo-config.git
+      targetRevision: main
+      path: chart
+      helm:
+        releaseName: podinfo
+        valueFiles:
+          - values-staging.yaml
+    hydrateTo:
+      targetBranch: environment/staging-next
+    syncSource:
+      targetBranch: environment/staging
+      path: podinfo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-prod
+  namespace: argocd
+  labels:
+    app: podinfo # the ArgoCDCommitStatus finds the Applications by this label
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: podinfo-prod
+  sourceHydrator:
+    drySource:
+      repoURL: https://gitea.gitea.svc.cluster.local/demo/podinfo-config.git
+      targetRevision: main
+      path: chart
+      helm:
+        releaseName: podinfo
+        valueFiles:
+          - values-prod.yaml
+    hydrateTo:
+      targetBranch: environment/prod-next
+    syncSource:
+      targetBranch: environment/prod
+      path: podinfo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

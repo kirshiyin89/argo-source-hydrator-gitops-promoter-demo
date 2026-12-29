@@ -1,0 +1,4 @@
+apiVersion: v2
+name: podinfo
+description: A tiny chart for the hydrator + promoter demo
+version: 0.1.0

@@ -1,0 +1,9 @@
+# Shared by every environment. Changes here get promoted dev -> staging -> prod.
+image:
+  repository: ghcr.io/stefanprodan/podinfo
+  tag: 7.0.0
+message: "Hello from version one"
+
+# Overridden per environment in values-<env>.yaml
+environment: unset
+replicas: 1

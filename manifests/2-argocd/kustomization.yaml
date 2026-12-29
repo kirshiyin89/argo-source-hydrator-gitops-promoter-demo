@@ -1,0 +1,18 @@
+# Argo CD, using the install variant that includes the Source Hydrator:
+# it adds the commit-server and sets hydrator.enabled=true.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install-with-hydrator.yaml
+patches:
+  # Demo only: poll Git every 20s so you are not waiting for minutes.
+  # In production, keep the defaults and configure webhooks.
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        timeout.reconciliation: 20s
+        timeout.reconciliation.jitter: 0s
